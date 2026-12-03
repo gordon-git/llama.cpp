@@ -3104,15 +3104,30 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
 #endif  // defined(VK_KHR_cooperative_matrix) && defined(GGML_VULKAN_COOPMAT_GLSLC_SUPPORT)
     {
         // Helper for subgroup path with dot2 selection and filtering
+        const bool gcn_stream_k = device->architecture == AMD_GCN;
+        // GCN keeps several matmul workgroups resident per CU, so Stream-K balances the K loop across them.
+        auto sg_stream_k = [&](vk_matmul_pipeline_key key, const std::vector<vk_tile_config>& tc,
+                               const std::string& name, size_t len, const void* data, uint32_t pc_size, uint32_t pc,
+                               const spec_fn_t& spec_fn, uint32_t rsgs) {
+            if (!gcn_stream_k || key.mul_mat_id) {
+                return;
+            }
+            key.stream_k = true;
+            create_mm_pipelines(key, tc, name, len, data, pc_size, pc, spec_fn, false, rsgs > 0, rsgs);
+        };
         auto sg_create = [&](vk_matmul_pipeline_key key, const std::vector<vk_tile_config>& tc_base,
                              const std::string& name, size_t len, const void* data, uint32_t pc_size, uint32_t pc,
                              uint32_t rsgs = 0) {
             auto tc = filter_tc(tc_base, key.type_a, key.mul_mat_id);
-            if (!tc.empty()) create_mm_pipelines(key, tc, name, len, data, pc_size, pc,
-                [&](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec(wt, a); },
-                false, rsgs > 0, rsgs);
+            if (tc.empty()) {
+                return;
+            }
+            spec_fn_t sf = [&](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec(wt, a); };
+            create_mm_pipelines(key, tc, name, len, data, pc_size, pc, sf, false, rsgs > 0, rsgs);
+            if (ggml_is_quantized(key.type_a)) {
+                sg_stream_k(key, tc, name, len, data, pc_size, pc, sf, rsgs);
+            }
         };
-        const bool gcn_stream_k = device->architecture == AMD_GCN;
         auto sg_create_quant = [&](vk_matmul_pipeline_key key, const std::vector<vk_tile_config>& tc_base,
                                    const std::string& name, size_t len, const void* data, uint32_t pc_size, uint32_t pc,
                                    uint32_t rsgs = 0) {
@@ -3120,11 +3135,7 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
             if (!tc.empty()) {
                 spec_fn_t qs = [&, type_a=key.type_a](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec_quant(wt, a, (uint32_t)type_a); };
                 create_mm_pipelines(key, tc, name, len, data, pc_size, pc, qs, false, rsgs > 0, rsgs);
-                if (gcn_stream_k && !key.mul_mat_id) {
-                    vk_matmul_pipeline_key sk = key;
-                    sk.stream_k = true;
-                    create_mm_pipelines(sk, tc, name, len, data, pc_size, pc, qs, false, rsgs > 0, rsgs);
-                }
+                sg_stream_k(key, tc, name, len, data, pc_size, pc, qs, rsgs);
             }
         };
 #if defined(GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT)
