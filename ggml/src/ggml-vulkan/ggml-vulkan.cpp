@@ -7398,6 +7398,33 @@ static vk_pipeline ggml_vk_get_64b_indexing_pipeline(ggml_backend_vk_context * c
 }
 
 // perf-heuristic for choosing mul_mat b type, based on shader availability
+// Small batches keep the lower memory traffic of the int8 dot shaders, they are also handled by
+// the matrix-vector kernels for narrow cases.
+static bool ggml_vk_gcn_prefer_float_b(ggml_type src0_type, uint64_t n) {
+    if (n <= 32) {
+        return false;
+    }
+    switch (src0_type) {
+        case GGML_TYPE_Q2_0:
+        case GGML_TYPE_Q4_0:
+        case GGML_TYPE_Q4_1:
+        case GGML_TYPE_Q5_0:
+        case GGML_TYPE_Q5_1:
+        case GGML_TYPE_Q8_0:
+        case GGML_TYPE_MXFP4:
+        case GGML_TYPE_IQ4_XS:
+        case GGML_TYPE_Q2_K:
+        case GGML_TYPE_Q3_K:
+        case GGML_TYPE_Q4_K:
+        case GGML_TYPE_Q5_K:
+        case GGML_TYPE_Q6_K:
+        case GGML_TYPE_IQ3_S:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static ggml_type ggml_vk_mul_mat_b_type(
         ggml_backend_vk_context * ctx, ggml_type src0_type, const ggml_tensor * src1,
         ggml_type f16_type, ggml_prec prec, bool mul_mat_id, bool can_quantize_y, bool prefer_f16_b) {
@@ -7461,7 +7488,15 @@ static void ggml_vk_mul_mat_q_f16(ggml_backend_vk_context * ctx, vk_context& sub
     ggml_type f16_type = src0->type == GGML_TYPE_BF16 ? GGML_TYPE_BF16 : GGML_TYPE_F16;
 
     const bool is_coopmat = ctx->device->coopmat_support || ctx->device->coopmat2;
-    const bool can_quantize_y = (ctx->device->integer_dot_product || ctx->device->coopmat_int_support) &&
+    auto have_float_b = [&](ggml_type b) {
+        return ggml_vk_get_mul_mat_mat_pipeline_map(ctx, src0->type, b, ggml_prec_get_acc(dst)) != nullptr;
+    };
+    // On GCN the int8 dot shaders dequantize src0 into registers inside every thread, which repeats
+    // that work once per warp column. The FLOAT_TYPE shaders dequantize src0 once per tile into
+    // shared memory, so prefill sized batches are up to 2x faster with the float path.
+    const bool gcn_float_b = ctx->device->architecture == AMD_GCN && ggml_vk_gcn_prefer_float_b(src0->type, ne11) &&
+                             (have_float_b(GGML_TYPE_F32) || have_float_b(f16_type));
+    const bool can_quantize_y = !gcn_float_b && (ctx->device->integer_dot_product || ctx->device->coopmat_int_support) &&
                                 src1->type == GGML_TYPE_F32 && ggml_is_contiguous(src1) && (ne11 * ne10) % 4 == 0 && ggml_vk_src1_prec_allows_q8(dst);
     // coopmat shaders are fast enough that memory bandwidth reduction from f16 activations helps
     const bool prefer_f16_b = is_coopmat && ggml_is_quantized(src0->type) && src1->type == GGML_TYPE_F32;
