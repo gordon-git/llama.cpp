@@ -48,7 +48,15 @@ if [[ "${TUNE_SKIP_BUILD:-0}" != "1" ]]; then
 fi
 
 # 2. Benchmark (only Vega 20 is visible inside the container)
-echo "== [2/3] Benchmarking pp512/pp2048 (reps=$REPS) =="
+# Vega 20 ramps sclk/mclk under sustained load, so discard a warmup pass first.
+echo "== [2/3] Warming up and benchmarking pp512/pp2048 (reps=$REPS) =="
+podman run --rm --security-opt label=disable \
+    --device "$RENDER" \
+    -v "$REPO:/src" -v "$(dirname "$MODEL_HOST"):/models:ro" \
+    -w /src "$IMAGE" \
+    ./$BUILD_DIR/bin/llama-bench -m "$MODEL_CTR" -p 2048 -n 0 -r 2 \
+    > "$STATE_DIR/warmup.log" 2>&1 || true
+
 CSV_FILE="$STATE_DIR/last_bench.csv"
 if ! podman run --rm --security-opt label=disable \
     --device "$RENDER" \
