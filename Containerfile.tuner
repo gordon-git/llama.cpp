@@ -1,0 +1,12 @@
+# Build + bench environment for llama.cpp Vulkan tuning on Vega 20 (gfx906).
+# Single image: toolchain (cmake/gcc/ninja/glslc) + Mesa RADV runtime.
+FROM registry.fedoraproject.org/fedora:43
+
+RUN dnf install -y \
+    git cmake gcc-c++ ninja-build \
+    vulkan-headers vulkan-loader-devel glslc \
+    spirv-headers-devel spirv-tools-devel \
+    mesa-vulkan-drivers vulkan-loader libgomp vulkan-tools \
+    && dnf clean all
+
+WORKDIR /src
