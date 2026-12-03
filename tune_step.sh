@@ -61,8 +61,15 @@ if ! podman run --rm --security-opt label=disable \
     exit 1
 fi
 
-PP512=$(awk -F',' '/pp512/  {v=$NF} END {print v+0}' "$CSV_FILE")
-PP2048=$(awk -F',' '/pp2048/ {v=$NF} END {print v+0}' "$CSV_FILE")
+# CSV columns: find n_prompt/avg_ts via header (gawk FPAT handles quoted fields)
+get_ts() {
+    gawk -v want="$1" 'BEGIN { FPAT = "([^,]*)|(\"[^\"]*\")" }
+        NR==1 { for (i=1; i<=NF; i++) { gsub(/"/, "", $i); if ($i=="n_prompt") pi=i; if ($i=="avg_ts") ti=i } next }
+        { p=$pi; v=$ti; gsub(/"/, "", p); gsub(/"/, "", v); if (p==want) out=v }
+        END { print out+0 }' "$CSV_FILE"
+}
+PP512=$(get_ts 512)
+PP2048=$(get_ts 2048)
 
 if [[ "$PP512" == "0" || "$PP2048" == "0" ]]; then
     echo "RESULT: BENCH OUTPUT UNPARSEABLE"
