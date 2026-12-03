@@ -3112,6 +3112,7 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
                 [&](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec(wt, a); },
                 false, rsgs > 0, rsgs);
         };
+        const bool gcn_stream_k = device->architecture == AMD_GCN;
         auto sg_create_quant = [&](vk_matmul_pipeline_key key, const std::vector<vk_tile_config>& tc_base,
                                    const std::string& name, size_t len, const void* data, uint32_t pc_size, uint32_t pc,
                                    uint32_t rsgs = 0) {
@@ -3119,6 +3120,11 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
             if (!tc.empty()) {
                 spec_fn_t qs = [&, type_a=key.type_a](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec_quant(wt, a, (uint32_t)type_a); };
                 create_mm_pipelines(key, tc, name, len, data, pc_size, pc, qs, false, rsgs > 0, rsgs);
+                if (gcn_stream_k && !key.mul_mat_id) {
+                    vk_matmul_pipeline_key sk = key;
+                    sk.stream_k = true;
+                    create_mm_pipelines(sk, tc, name, len, data, pc_size, pc, qs, false, rsgs > 0, rsgs);
+                }
             }
         };
 #if defined(GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT)
@@ -6892,8 +6898,9 @@ static uint32_t ggml_vk_guess_stream_k_groups(
     if (ctx->device->disable_stream_k) {
         return 0;
     }
+    const bool subgroup_stream_k = !ctx->device->coopmat2 && ctx->device->architecture == AMD_GCN;
     // TODO: Tune the CM1 and scalar workgroup counts before enabling Stream-K.
-    if (!ctx->device->coopmat2) {
+    if (!ctx->device->coopmat2 && !subgroup_stream_k) {
         return 0;
     }
     if (ctx->device->shader_core_count == 0) {
@@ -6917,8 +6924,9 @@ static uint32_t ggml_vk_guess_stream_k_groups(
         return 0;
     }
 
-    // Coopmat2 tiles are tuned for one resident workgroup per SM.
-    const uint32_t target_groups = ctx->device->shader_core_count;
+    // Coopmat2 tiles are tuned for one resident workgroup per SM, the subgroup path keeps two resident.
+    const uint32_t groups_per_cu = subgroup_stream_k ? 2u : 1u;
+    const uint32_t target_groups = ctx->device->shader_core_count * groups_per_cu;
     const uint64_t regular_groups = tiles * split_k;
     const uint64_t regular_waves = CEIL_DIV(regular_groups, target_groups);
     const uint64_t regular_capacity = regular_waves * target_groups;
@@ -7504,7 +7512,8 @@ static void ggml_vk_mul_mat_q_f16(ggml_backend_vk_context * ctx, vk_context& sub
     GGML_ASSERT(mmp_map != nullptr);
 
     const std::vector<vk_matmul_pipeline_pair> * regular_mmp_map = mmp_map;
-    bool use_stream_k = ctx->device->coopmat2 && !ctx->device->disable_stream_k && !disable_split_k;
+    bool use_stream_k = (ctx->device->coopmat2 || ctx->device->architecture == AMD_GCN) &&
+                        !ctx->device->disable_stream_k && !disable_split_k;
     if (use_stream_k) {
         mmp_map = ggml_vk_get_mul_mat_mat_pipeline_map(ctx, mmp_type_a, mmp_type_b, ggml_prec_get_acc(dst), false, true);
         if (mmp_map == nullptr) {
