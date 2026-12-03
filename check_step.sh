@@ -20,4 +20,4 @@ echo "== Running correctness tests (Vulkan0 = Vega 20) =="
 podman run --rm --security-opt label=disable \
     --device "$RENDER" \
     -v "$REPO:/src" -w /src "$IMAGE" \
-    ./$BUILD_DIR/bin/test-backend-ops eval -b Vulkan0 "$@"
+    ./$BUILD_DIR/bin/test-backend-ops -b Vulkan0 "$@"
