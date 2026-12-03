@@ -88,8 +88,8 @@ if [[ ! -f "$BEST" ]]; then
     exit 0
 fi
 
-BEST512=$(awk '{gsub(/[{},"]/,""); for(i=1;i<=NF;i++){split($i,a,":"); if(a[1]~/pp512/) print a[2]}}' "$BEST" | tr -d ' ')
-BEST2048=$(awk '{gsub(/[{},"]/,""); for(i=1;i<=NF;i++){split($i,a,":"); if(a[1]~/pp2048/) print a[2]}}' "$BEST" | tr -d ' ')
+BEST512=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pp512"])' "$BEST")
+BEST2048=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pp2048"])' "$BEST")
 
 VERDICT=$(awk -v a="$PP512" -v b="$PP2048" -v ba="$BEST512" -v bb="$BEST2048" -v tol="$TOL" 'BEGIN {
     if (a + 0 == 0 || b + 0 == 0) { print "FAIL"; exit }
