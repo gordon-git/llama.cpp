@@ -3570,11 +3570,11 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
                     {GGML_TYPE_Q6_K,   "mul_mat_vec_q6_k_q8_1_f32",   arr_dmmv_q6_k_q8_1_f32_len[reduc],   arr_dmmv_q6_k_q8_1_f32_data[reduc],   rm_kq_int},
                     {GGML_TYPE_IQ1_S,  "mul_mat_vec_iq1_s_q8_1_f32",  arr_dmmv_iq1_s_q8_1_f32_len[reduc],  arr_dmmv_iq1_s_q8_1_f32_data[reduc],  rm_iq_int(i)},
                     {GGML_TYPE_IQ1_M,  "mul_mat_vec_iq1_m_q8_1_f32",  arr_dmmv_iq1_m_q8_1_f32_len[reduc],  arr_dmmv_iq1_m_q8_1_f32_data[reduc],  rm_iq_int(i)},
-                    {GGML_TYPE_IQ2_XXS,"mul_mat_vec_iq2_xxs_q8_1_f32",arr_dmmv_iq2_xxs_q8_1_f32_len[reduc],arr_dmmv_iq2_xxs_q8_1_f32_data[reduc], rm_stdq_int},
+                    {GGML_TYPE_IQ2_XXS,"mul_mat_vec_iq2_xxs_q8_1_f32",arr_dmmv_iq2_xxs_q8_1_f32_len[reduc],arr_dmmv_iq2_xxs_q8_1_f32_data[reduc],rm_stdq_int},
                     {GGML_TYPE_IQ2_XS, "mul_mat_vec_iq2_xs_q8_1_f32", arr_dmmv_iq2_xs_q8_1_f32_len[reduc], arr_dmmv_iq2_xs_q8_1_f32_data[reduc], rm_stdq_int},
-                    {GGML_TYPE_IQ2_S,  "mul_mat_vec_iq2_s_q8_1_f32",  arr_dmmv_iq2_s_q8_1_f32_len[reduc],  arr_dmmv_iq2_s_q8_1_f32_data[reduc], rm_stdq_int},
-                    {GGML_TYPE_IQ3_XXS,"mul_mat_vec_iq3_xxs_q8_1_f32",arr_dmmv_iq3_xxs_q8_1_f32_len[reduc],arr_dmmv_iq3_xxs_q8_1_f32_data[reduc], rm_stdq_int},
-                    {GGML_TYPE_IQ3_S,  "mul_mat_vec_iq3_s_q8_1_f32",  arr_dmmv_iq3_s_q8_1_f32_len[reduc],  arr_dmmv_iq3_s_q8_1_f32_data[reduc], rm_stdq_int},
+                    {GGML_TYPE_IQ2_S,  "mul_mat_vec_iq2_s_q8_1_f32",  arr_dmmv_iq2_s_q8_1_f32_len[reduc],  arr_dmmv_iq2_s_q8_1_f32_data[reduc],  rm_stdq_int},
+                    {GGML_TYPE_IQ3_XXS,"mul_mat_vec_iq3_xxs_q8_1_f32",arr_dmmv_iq3_xxs_q8_1_f32_len[reduc],arr_dmmv_iq3_xxs_q8_1_f32_data[reduc],rm_stdq_int},
+                    {GGML_TYPE_IQ3_S,  "mul_mat_vec_iq3_s_q8_1_f32",  arr_dmmv_iq3_s_q8_1_f32_len[reduc],  arr_dmmv_iq3_s_q8_1_f32_data[reduc],  rm_stdq_int},
                     {GGML_TYPE_IQ4_XS, "mul_mat_vec_iq4_xs_q8_1_f32", arr_dmmv_iq4_xs_q8_1_f32_len[reduc], arr_dmmv_iq4_xs_q8_1_f32_data[reduc], rm_stdq_int},
                 };
 

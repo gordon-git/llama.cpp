@@ -471,8 +471,20 @@ FLOAT_TYPE mmvq_dot_product(const uint ib_a, const uint iqs) {
 #endif
 
 #if defined(DATA_A_IQ2_XXS) || defined(DATA_A_IQ2_XS) || defined(DATA_A_IQ2_S) || defined(DATA_A_IQ3_XXS) || defined(DATA_A_IQ3_S)
+shared uvec2 signmask16[16];
+
+void init_signmask(uvec3 wgsize) {
+    if (gl_LocalInvocationIndex.x < 16) {
+        const uint i = gl_LocalInvocationIndex.x;
+        // Spread the 4 low bits of i to the low bit of each byte.
+        const uint sp = (i * 0x00204081u) & 0x01010101u;
+        signmask16[i] = uvec2((sp << 8) - sp, sp);
+    }
+    barrier();
+}
+
 // Spread 4 sign bits into 4 bytes, then negate each byte of v as (v ^ m) + 1.
-// Every byte of v must be non-zero, so that the add cannot carry into the next byte.
+// The i-quant codebooks contain no zero byte, so the add cannot carry into the next byte.
 uint mmvq_neg4(const uint v, const uint bits) {
     const uvec2 sm = signmask16[bits];
     return (v ^ sm.x) + sm.y;
