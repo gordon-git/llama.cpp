@@ -474,8 +474,8 @@ FLOAT_TYPE mmvq_dot_product(const uint ib_a, const uint iqs) {
 shared uvec2 signmask16[16];
 
 void init_signmask(uvec3 wgsize) {
-    if (gl_LocalInvocationIndex.x < 16) {
-        const uint i = gl_LocalInvocationIndex.x;
+    const uint wg_size = wgsize.x * wgsize.y * wgsize.z;
+    for (uint i = gl_LocalInvocationIndex; i < 16; i += wg_size) {
         // Spread the 4 low bits of i to the low bit of each byte.
         const uint sp = (i * 0x00204081u) & 0x01010101u;
         signmask16[i] = uvec2((sp << 8) - sp, sp);
